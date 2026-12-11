@@ -1,30 +1,64 @@
-local UIS = game:GetService("UserInputService")
+--[[
+	WARNING: Heads up! This script has not been verified by ScriptBlox. Use at your own risk!
+]]
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local player = game.Players.LocalPlayer
-local cam = workspace.CurrentCamera
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
-local SENS = 0.3            -- mouse sensitivity
-local yaw, pitch = 0, 0
+local Player = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
 
-RunService:BindToRenderStep("RightMouseLook", Enum.RenderPriority.Camera.Value + 1, function()
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	local head = char and char:FindFirstChild("Head")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not (hrp and head and hum) then return end
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CustomShiftlockGUI"
+ScreenGui.ResetOnSpawn = false
 
-	if UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
-		UIS.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
-		local d = UIS:GetMouseDelta()
-		yaw -= d.X * SENS
-		pitch = math.clamp(pitch - d.Y * SENS, -80, 80)
-	else
-		UIS.MouseBehavior = Enum.MouseBehavior.Default
-	end
+if pcall(function() ScreenGui.Parent = game:GetService("CoreGui") end) then
+else
+    ScreenGui.Parent = Player:WaitForChild("PlayerGui")
+end
 
-	hum.AutoRotate = false
-	cam.CameraType = Enum.CameraType.Scriptable
-	local turn = CFrame.Angles(0, math.rad(yaw), 0)
-	cam.CFrame = CFrame.new(head.Position) * turn * CFrame.Angles(math.rad(pitch), 0, 0)
-	hrp.CFrame = CFrame.new(hrp.Position) * turn   -- body faces where you look
+local Crosshair = Instance.new("ImageLabel")
+Crosshair.Name = "ShiftlockCursor"
+Crosshair.Parent = ScreenGui
+Crosshair.BackgroundTransparency = 1
+Crosshair.Position = UDim2.new(0.5, 0, 0.5, 0)
+Crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+Crosshair.Size = UDim2.new(0, 32, 0, 32)
+Crosshair.Image = "rbxasset://textures/MouseLockedCursor.png" 
+Crosshair.Visible = false
+
+local shiftLockEnabled = false
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.LeftShift then
+        shiftLockEnabled = not shiftLockEnabled
+        
+        if shiftLockEnabled then
+            Crosshair.Visible = true
+            UserInputService.MouseIconEnabled = false
+            UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+        else
+            Crosshair.Visible = false
+            UserInputService.MouseIconEnabled = true
+            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if shiftLockEnabled then
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+        UserInputService.MouseIconEnabled = false
+
+        if Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+            local rootPart = Player.Character.HumanoidRootPart
+            local lookVector = Camera.CFrame.LookVector
+            
+            rootPart.CFrame = CFrame.new(
+                rootPart.Position, 
+                rootPart.Position + Vector3.new(lookVector.X, 0, lookVector.Z)
+            )
+        end
+    end
 end)
