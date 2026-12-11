@@ -1,79 +1,35 @@
 local Players = game:GetService("Players")
-local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
-local LocalPlayer = Players.LocalPlayer
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local SETTINGS_KEY = "ShiftLockSettings_v2"
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local shiftLockEnabled = true
 
-local function SaveSettings(settingsData)
-    pcall(function()
-        LocalPlayer:SetAttribute(SETTINGS_KEY, HttpService:JSONEncode(settingsData))
-    end)
+local function setShiftLock(enabled: boolean)
+	shiftLockEnabled = enabled
+	UserInputService.MouseBehavior = if enabled
+		then Enum.MouseBehavior.LockCenter
+		else Enum.MouseBehavior.Default
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.AutoRotate = not enabled
+	end
 end
 
-local function LoadSettings()
-    local savedData = LocalPlayer:GetAttribute(SETTINGS_KEY)
-    if type(savedData) == "string" then
-        local success, decoded = pcall(HttpService.JSONDecode, HttpService, savedData)
-        if success and type(decoded) == "table" then
-            return decoded
-        end
-    end
-    return nil
-end
+setShiftLock(shiftLockEnabled)
 
-local ShiftLockGui = Instance.new("ScreenGui")
-ShiftLockGui.Name = "shiftlockk"
-ShiftLockGui.ResetOnSpawn = false
-ShiftLockGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ShiftLockGui.Parent = PlayerGui
+RunService.RenderStepped:Connect(function()
+	if not shiftLockEnabled then return end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
 
-local LockButton = Instance.new("ImageButton")
-LockButton.Name = "LockButton"
-LockButton.Parent = ShiftLockGui
-LockButton.AnchorPoint = Vector2.new(0.5, 0.5)
-LockButton.Position = UDim2.new(0.85, 0, 0.88, 0)
-LockButton.Size = UDim2.new(0, 50, 0, 50)
-LockButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-LockButton.BackgroundTransparency = 0.3
-LockButton.BorderSizePixel = 0
-LockButton.AutoButtonColor = true
-LockButton.Image = ""
-
-local ButtonIcon = Instance.new("ImageLabel")
-ButtonIcon.Name = "btnIcon"
-ButtonIcon.Parent = LockButton
-ButtonIcon.BackgroundTransparency = 1
-ButtonIcon.Position = UDim2.new(0.15, 0, 0.15, 0)
-ButtonIcon.Size = UDim2.new(0.7, 0, 0.7, 0)
-ButtonIcon.Image = "rbxasset://textures/ui/mouseLock_off.png"
-ButtonIcon.ScaleType = Enum.ScaleType.Fit
-ButtonIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
-
-Instance.new("UICorner", LockButton).CornerRadius = UDim.new(1, 0)
-
-local ButtonStroke = Instance.new("UIStroke", LockButton)
-ButtonStroke.Color = Color3.fromRGB(0, 133, 199)
-ButtonStroke.Thickness = 2
-ButtonStroke.Transparency = 0.3
-
-local function MakeDraggable(guiObject)
-    local isDragging = nil
-    local dragInput = nil
-    local dragStart = nil
-    local startPosition = nil
-
-    guiObject.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            isDragging = true
-            dragStart = input.Position
-            startPosition = guiObject.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    isDragging = false
-                end
-
+	local lookVector = camera.CFrame.LookVector
+	local flatLook = Vector3.new(lookVector.X, 0, lookVector.Z)
+	if flatLook.Magnitude > 0 then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + flatLook)
+	end
+end)
