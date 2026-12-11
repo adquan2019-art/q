@@ -1,36 +1,30 @@
---Local script in StarterPlayerCharacter
---Services:
-local UserInputService = game:GetService("UserInputService")
+local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
---Variables:
-local plr = game:GetService("Players").LocalPlayer
-local char = script.Parent
-local hum = char:WaitForChild("Humanoid")
-local root = hum.RootPart -- The HumanoidRootPart
+local player = game.Players.LocalPlayer
+local cam = workspace.CurrentCamera
 
+local SENS = 0.3            -- mouse sensitivity
+local yaw, pitch = 0, 0
 
---Toggle Function:
-function shiftLock(active) --Toggle shift.lock function
-	if active then		
-		hum.CameraOffset = Vector3.new(1.75,0,0) -- I assume this is about the right camera offset.
-		hum.AutoRotate = false --Disable the automatic rotation since we are the ones setting it.
+RunService:BindToRenderStep("RightMouseLook", Enum.RenderPriority.Camera.Value + 1, function()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local head = char and char:FindFirstChild("Head")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (hrp and head and hum) then return end
 
-		RunService:BindToRenderStep("ShiftLock", Enum.RenderPriority.Character.Value, function()
-			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter --Set the mouse to center every frame.
-
-			local _, y = workspace.CurrentCamera.CFrame.Rotation:ToEulerAnglesYXZ() --Get the angles of the camera
-			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0,y,0) --Set the root part to the camera's rotation
-		end) 
+	if UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+		UIS.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+		local d = UIS:GetMouseDelta()
+		yaw -= d.X * SENS
+		pitch = math.clamp(pitch - d.Y * SENS, -80, 80)
 	else
-
-		hum.CameraOffset = Vector3.new(0,0,0) --Move the camera back to normal.
-		RunService:UnbindFromRenderStep("ShiftLock") -- Allow mouse to move freely.
-		UserInputService.MouseBehavior = Enum.MouseBehavior.Default -- Let the mouse move freely
-		hum.AutoRotate = true --Let the humanoid handle the camera rotations again.
+		UIS.MouseBehavior = Enum.MouseBehavior.Default
 	end
-end
---Disable and Enable:
-shiftLock(true) -- Toggle shift lock
---[[
-shiftLock(false) --Toggle off shift Lock
-]]
+
+	hum.AutoRotate = false
+	cam.CameraType = Enum.CameraType.Scriptable
+	local turn = CFrame.Angles(0, math.rad(yaw), 0)
+	cam.CFrame = CFrame.new(head.Position) * turn * CFrame.Angles(math.rad(pitch), 0, 0)
+	hrp.CFrame = CFrame.new(hrp.Position) * turn   -- body faces where you look
+end)
